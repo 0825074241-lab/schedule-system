@@ -1,0 +1,147 @@
+﻿<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบจัดการตารางเรียนและตารางสอน</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>body { font-family: 'Sarabun', sans-serif; }</style>
+</head>
+<body class="bg-slate-100 text-slate-800 p-4 md:p-8">
+  <div class="max-w-6xl mx-auto">
+    <div class="bg-indigo-600 text-white p-6 rounded-xl shadow-md mb-6 flex justify-between items-center">
+      <div>
+        <h1 class="text-2xl font-bold">ระบบจัดการตารางเรียนและตารางสอน</h1>
+        <p class="text-indigo-200 text-sm">บันทึกข้อมูลอัตโนมัติ พร้อมระบบตรวจสอบห้องและผู้สอนชนกัน</p>
+      </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-xl shadow-sm mb-6">
+      <h2 class="text-lg font-bold mb-4 text-slate-700">+ เพิ่มตารางเรียน / ตารางสอน</h2>
+      <form id="scheduleForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <select id="day" required class="border p-2.5 rounded-lg">
+          <option value="จันทร์">วันจันทร์</option>
+          <option value="อังคาร">วันอังคาร</option>
+          <option value="พุธ">วันพุธ</option>
+          <option value="พฤหัสบดี">วันพฤหัสบดี</option>
+          <option value="ศุกร์">วันศุกร์</option>
+        </select>
+        <input type="text" id="time" placeholder="เวลา เช่น 08:30 - 10:30" required class="border p-2.5 rounded-lg" />
+        <input type="text" id="subject" placeholder="ชื่อรายวิชา" required class="border p-2.5 rounded-lg" />
+        <input type="text" id="teacher" placeholder="ชื่อผู้สอน" required class="border p-2.5 rounded-lg" />
+        <input type="text" id="room" placeholder="ห้องเรียน เช่น 402" required class="border p-2.5 rounded-lg" />
+        <input type="text" id="group" placeholder="กลุ่มเรียน เช่น ปวช.1/1" required class="border p-2.5 rounded-lg" />
+        <button type="submit" class="md:col-span-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition">
+          บันทึกตาราง
+        </button>
+      </form>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow-sm mb-4 flex flex-col md:flex-row gap-3">
+      <select id="filterDay" onchange="renderTable()" class="border p-2 rounded-lg">
+        <option value="">ทุกวัน</option>
+        <option value="จันทร์">จันทร์</option>
+        <option value="อังคาร">อังคาร</option>
+        <option value="พุธ">พุธ</option>
+        <option value="พฤหัสบดี">พฤหัสบดี</option>
+        <option value="ศุกร์">ศุกร์</option>
+      </select>
+      <input type="text" id="searchInput" oninput="renderTable()" placeholder="ค้นหาชื่อวิชา, ผู้สอน, ห้องเรียน หรือกลุ่มเรียน..." class="border p-2 rounded-lg flex-1" />
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-200 text-slate-700">
+            <th class="p-3">วัน</th>
+            <th class="p-3">เวลา</th>
+            <th class="p-3">รายวิชา</th>
+            <th class="p-3">ผู้สอน</th>
+            <th class="p-3">ห้อง</th>
+            <th class="p-3">กลุ่มเรียน</th>
+            <th class="p-3 text-center">จัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody" class="divide-y"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let allSchedules = [];
+    const dayOrder = { 'จันทร์': 1, 'อังคาร': 2, 'พุธ': 3, 'พฤหัสบดี': 4, 'ศุกร์': 5 };
+
+    async function fetchSchedules() {
+      const res = await fetch('/api/schedules');
+      allSchedules = await res.json();
+      renderTable();
+    }
+
+    function renderTable() {
+      const dayFilter = document.getElementById('filterDay').value;
+      const keyword = document.getElementById('searchInput').value.toLowerCase();
+      const tbody = document.getElementById('tableBody');
+
+      const filtered = allSchedules
+        .filter(item => (!dayFilter || item.day === dayFilter))
+        .filter(item =>
+          item.subject.toLowerCase().includes(keyword) ||
+          item.teacher.toLowerCase().includes(keyword) ||
+          item.room.toLowerCase().includes(keyword) ||
+          item.group.toLowerCase().includes(keyword)
+        )
+        .sort((a, b) => (dayOrder[a.day] - dayOrder[b.day]) || a.time.localeCompare(b.time));
+
+      tbody.innerHTML = filtered.map(item => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 font-semibold text-indigo-600">${item.day}</td>
+          <td class="p-3">${item.time}</td>
+          <td class="p-3 font-medium">${item.subject}</td>
+          <td class="p-3">${item.teacher}</td>
+          <td class="p-3"><span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded text-sm">${item.room}</span></td>
+          <td class="p-3">${item.group}</td>
+          <td class="p-3 text-center">
+            <button onclick="deleteItem(${item.id})" class="text-red-500 hover:underline text-sm">ลบ</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('scheduleForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        day: document.getElementById('day').value,
+        time: document.getElementById('time').value.trim(),
+        subject: document.getElementById('subject').value.trim(),
+        teacher: document.getElementById('teacher').value.trim(),
+        room: document.getElementById('room').value.trim(),
+        group: document.getElementById('group').value.trim()
+      };
+
+      const res = await fetch('/api/schedules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const result = await res.json();
+      if (!res.ok) {
+        alert(result.error);
+        return;
+      }
+
+      e.target.reset();
+      fetchSchedules();
+    });
+
+    async function deleteItem(id) {
+      if (!confirm('ต้องการลบรายการนี้ใช่หรือไม่?')) return;
+      await fetch(`/api/schedules/${id}`, { method: 'DELETE' });
+      fetchSchedules();
+    }
+
+    fetchSchedules();
+  </script>
+</body>
+</html>
